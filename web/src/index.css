@@ -1,54 +1,46 @@
 @import "tailwindcss";
 
 @theme {
-  --color-bg: #1f1633;
-  --color-bg-deep: #150f23;
-  --color-bg-elevated: #261d3f;
-  --color-surface: rgba(255, 255, 255, 0.06);
-  --color-surface-hover: rgba(255, 255, 255, 0.10);
-  --color-surface-active: rgba(255, 255, 255, 0.14);
-
-  --color-primary: #6a5fc1;
-  --color-primary-dark: #584674;
-  --color-primary-light: rgba(106, 95, 193, 0.15);
-  --color-primary-glow: rgba(106, 95, 193, 0.25);
-
-  --color-muted-purple: #79628c;
-  --color-muted-purple-border: #584674;
-
-  --color-accent: #c2ef4e;
-  --color-accent-bg: rgba(194, 239, 78, 0.12);
-  --color-success: #c2ef4e;
-  --color-success-bg: rgba(194, 239, 78, 0.12);
-  --color-danger: #fa7faa;
-  --color-danger-bg: rgba(250, 127, 170, 0.12);
-  --color-coral: #ffb287;
-  --color-coral-bg: rgba(255, 178, 135, 0.12);
-  --color-gold: #ffb287;
-  --color-gold-bg: rgba(255, 178, 135, 0.12);
-
-  --color-text: #ffffff;
-  --color-text-soft: #e5e7eb;
-  --color-text-light: #9ca3af;
-  --color-text-muted: #6b7280;
-
-  --color-border: rgba(255, 255, 255, 0.08);
-  --color-border-hover: rgba(255, 255, 255, 0.15);
-  --color-border-subtle: rgba(255, 255, 255, 0.05);
-
-  --font-family-sans: 'Rubik', -apple-system, system-ui, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-family-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
-
+  --color-bg: #f7f5f0;
+  --color-bg-deep: #efede6;
+  --color-bg-elevated: #ffffff;
+  --color-surface: #fffefa;
+  --color-surface-hover: #f0eee7;
+  --color-surface-active: #e7e9e0;
+  --color-primary: #315b46;
+  --color-primary-dark: #244735;
+  --color-primary-light: #e8efe7;
+  --color-primary-glow: transparent;
+  --color-muted-purple: #315b46;
+  --color-muted-purple-border: #315b46;
+  --color-accent: #315b46;
+  --color-accent-bg: #e8efe7;
+  --color-success: #315b46;
+  --color-success-bg: #e8efe7;
+  --color-danger: #a33c35;
+  --color-danger-bg: #faece9;
+  --color-coral: #6b5741;
+  --color-coral-bg: #f0ebe2;
+  --color-gold: #6b5741;
+  --color-gold-bg: #f0ebe2;
+  --color-text: #262c27;
+  --color-text-soft: #525b53;
+  --color-text-light: #626b62;
+  --color-text-muted: #6c736b;
+  --color-border: rgba(38,44,39,0.12);
+  --color-border-hover: rgba(38,44,39,0.25);
+  --color-border-subtle: rgba(38,44,39,0.08);
+  --font-family-sans: 'Rubik', system-ui, sans-serif;
+  --font-family-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
   --radius-sm: 6px;
-  --radius: 10px;
-  --radius-lg: 14px;
-  --radius-xl: 18px;
-
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --shadow: 0 4px 12px rgba(0, 0, 0, 0.25), 0 2px 4px rgba(0, 0, 0, 0.2);
-  --shadow-lg: 0 10px 30px rgba(0, 0, 0, 0.35), 0 4px 12px rgba(0, 0, 0, 0.25);
-  --shadow-inset: rgba(0, 0, 0, 0.1) 0px 1px 3px 0px inset;
-  --shadow-glow: 0 0 20px rgba(106, 95, 193, 0.3);
+  --radius: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --shadow-sm: 0 1px 2px rgba(38,44,39,0.04);
+  --shadow: 0 2px 6px rgba(38,44,39,0.05);
+  --shadow-lg: 0 4px 12px rgba(38,44,39,0.06);
+  --shadow-inset: inset 0 0 0 1px var(--color-border);
+  --shadow-glow: none;
 }
 
 /* shadcn-inspired base layer */
@@ -67,8 +59,8 @@
 /* ─── Animations ──────────────────────── */
 @keyframes shake {
   0%,100% { transform: translateX(0); }
-  20%,60% { transform: translateX(-6px); }
-  40%,80% { transform: translateX(6px); }
+  20%,60% { transform: translateX(-2px); }
+  40%,80% { transform: translateX(2px); }
 }
 
 @keyframes fade-in {
@@ -77,8 +69,8 @@
 }
 
 @keyframes scale-in {
-  from { opacity: 0; transform: scale(0.95); }
-  to { opacity: 1; transform: scale(1); }
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 .animate-shake { animation: shake 0.35s; }
@@ -87,14 +79,14 @@
 
 /* ─── Letter Input Boxes ──────────────── */
 .letter-box {
-  @apply w-[54px] h-[64px] rounded-lg border-0 text-center text-3xl font-bold font-mono outline-none transition-all;
+  @apply w-[54px] h-[64px] rounded-lg border-0 text-center text-3xl font-medium font-mono outline-none transition-colors;
   background: var(--color-bg-elevated);
   color: var(--color-text);
   box-shadow: 0 0 0 1px var(--color-border), var(--shadow-inset);
 }
 .letter-box:focus {
   box-shadow: 0 0 0 2px var(--color-primary), var(--shadow-inset);
-  background: rgba(106, 95, 193, 0.15);
+  background: var(--color-primary-light);
 }
 .letter-correct {
   box-shadow: 0 0 0 2px var(--color-accent) !important;
@@ -110,7 +102,7 @@
 
 /* ─── Syllable Group ─────────────────── */
 .syllable-group {
-  @apply flex flex-col items-center gap-1.5;
+  @apply flex flex-col items-center gap-1.5 max-w-full;
 }
 .syllable-ipa {
   @apply text-sm text-text-light min-h-[1.2em] tracking-wider;
@@ -125,11 +117,11 @@
 
 /* ─── Phase tag ──────────────────────── */
 .phase-tag {
-  @apply text-center text-sm font-semibold uppercase tracking-wider py-1.5;
+  @apply text-center text-sm font-semibold tracking-normal py-1.5;
   color: var(--color-text-light);
 }
 .phase-correct { color: var(--color-accent); }
-.phase-wrong { color: var(--color-danger); animation: shake 0.4s; }
+.phase-wrong { color: var(--color-danger);  }
 
 /* ─── Responsive ─────────────────────── */
 @media (max-width: 520px) {
@@ -146,15 +138,52 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.15);
+  background: rgba(38,44,39,0.2);
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.25);
+  background: rgba(38,44,39,0.3);
 }
 
-/* ─── Banner Image ───────────────────── */
-.home-banner {
-  @apply w-1/2 h-auto block mx-auto mt-6 rounded-lg;
-  box-shadow: var(--shadow);
+/* Classroom card direction — unslop by Damir Sokolovsky, CC BY 4.0. */
+body { margin: 0; }
+button, input { font-family: inherit; }
+button, [role="button"] { -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 4px; }
+svg.lucide { stroke-width: 1.5; flex-shrink: 0; }
+.course-card { display: flex; flex-direction: column; gap: 20px; padding: 24px; text-align: left; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 16px; cursor: pointer; transition: border-color 160ms ease-out, background-color 160ms ease-out; }
+.course-card:hover { border-color: var(--color-primary); background: #fff; }
+.course-preview { display: flex; align-items: center; gap: 12px; min-height: 96px; }
+.course-preview img { width: 64px; height: 64px; object-fit: contain; }
+.course-preview span { font-size: 12px; color: var(--color-text-light); text-align: center; }
+.course-action { display: flex; align-items: center; justify-content: space-between; margin-top: auto; padding-top: 16px; border-top: 1px solid var(--color-border); font-size: 14px; color: var(--color-primary); }
+.learning-brand { display: flex; align-items: center; gap: 8px; margin-bottom: 20px; }
+.learning-brand span { display: grid; place-items: center; width: 32px; height: 36px; border: 1px solid var(--color-border); border-bottom-width: 3px; border-radius: 6px; background: var(--color-surface); font-family: var(--font-family-mono); font-size: 16px; }
+.trend-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 13px; }
+.trend-table th { text-align: left; font-weight: 500; color: var(--color-text-light); padding: 0 0 12px; }
+.trend-table td { padding: 12px 0; border-top: 1px solid var(--color-border); }
+.trend-table th:last-child, .trend-table td:last-child { text-align: right; }
+.trend-count { display: flex; align-items: center; gap: 12px; }
+.trend-track { height: 6px; width: 80px; border-radius: 3px; background: var(--color-bg-deep); overflow: hidden; }
+.trend-track span { display: block; height: 100%; background: var(--color-primary); }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* Power Up textbook companion. */
+.learning-brand strong { font-size: 22px; font-weight: 600; color: var(--color-primary); margin-right: 8px; }
+.learning-brand small { margin-left: 8px; font-size: 13px; color: var(--color-text-light); }
+.powerup-companion { margin-top: 40px; border-top: 1px solid var(--color-border); display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center; padding: 40px 0 32px; }
+.powerup-editions { font-size: 15px; color: var(--color-primary); margin: 0 0 16px; font-weight: 500; }
+.powerup-companion-copy h2 { font-size: clamp(32px, 4vw, 44px); line-height: 1.1; font-weight: 500; margin: 0 0 20px; }
+.powerup-companion-copy > p:last-child { max-width: 360px; font-size: 15px; line-height: 1.7; color: var(--color-text-soft); margin: 0; }
+.powerup-companion-art { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.powerup-companion-art img { display: block; width: min(100%, 320px); height: 232px; object-fit: contain; border-radius: 12px; }
+.powerup-companion-art span { font-size: 13px; color: var(--color-text-light); }
+@media (max-width: 640px) {
+  .learning-brand { flex-wrap: wrap; }
+  .learning-brand small { flex-basis: 100%; margin: 4px 0 0; }
+  .powerup-companion { margin-top: 32px; grid-template-columns: 1fr; gap: 24px; padding: 32px 0; }
+  .powerup-companion-copy h2 br { display: none; }
+  .powerup-companion-art img { height: 200px; }
 }
+
+.powerup-companion-copy h2 > span { display: block; font-size: 22px; line-height: 1.4; margin-top: 12px; color: var(--color-text-soft); }

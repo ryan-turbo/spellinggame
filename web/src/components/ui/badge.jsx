@@ -15,7 +15,7 @@ function Badge({ className, variant = "default", ...props }) {
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.4px] transition-colors",
+        "inline-flex items-center rounded-md px-2 py-0.5 text-xs font-semibold  tracking-normal transition-colors",
         badgeVariants[variant],
         className
       )}

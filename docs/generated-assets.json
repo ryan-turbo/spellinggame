@@ -1,0 +1,83 @@
+{
+  "tool": "built-in image_gen",
+  "source": "Supplementary generated illustrations; not original textbook artwork",
+  "assets": {
+    "window": {
+      "path": "/images/generated/window-v1.png",
+      "prompt": "Use case: scientific-educational. Asset: one square vocabulary flashcard illustration for a primary-school English app. Original new supporting artwork, not a textbook scan. Match the project's existing simple children's classroom cartoons: clear dark hand-inked contour lines, flat cheerful colors, very restrained cel shading, clean simple shapes, no realism, no 3D rendering, no gradients. One easily recognizable subject centered with generous transparent padding. Isolated transparent background. No text, letters, labels, logo, watermark, decorative frame or unrelated objects. Subject must be immediately legible at 96 pixels. Subject: A single rectangular classroom window with a simple warm wooden frame, four blue glass panes, and a small visible latch. Show only the window, not a whole wall or room.",
+      "transparent_background": true,
+      "sha256": "b740c06e01cc457bc87ed572533b7d060804123d86db31e7432cb7599718aadd",
+      "reviewed": true
+    },
+    "nose": {
+      "path": "/images/generated/nose-v1.png",
+      "prompt": "Use case: scientific-educational. Asset: one square vocabulary flashcard illustration for a primary-school English app. Original new supporting artwork, not a textbook scan. Match the project's existing simple children's classroom cartoons: clear dark hand-inked contour lines, flat cheerful colors, very restrained cel shading, clean simple shapes, no realism, no 3D rendering, no gradients. One easily recognizable subject centered with generous transparent padding. Isolated transparent background. No text, letters, labels, logo, watermark, decorative frame or unrelated objects. Subject must be immediately legible at 96 pixels. Subject: A friendly child's head in three-quarter view with a clearly visible natural nose. A single bold red pointer arrow ends exactly at the nose tip to teach the body part NOSE, not the mouth, ear, foot or whole head. The face is neutral and simple, no extra arrows.",
+      "transparent_background": true,
+      "sha256": "efdbfa783aadad119783e448ee954e6b2520fa99410834b202538e98d4e63fdc",
+      "reviewed": true
+    },
+    "chocolate": {
+      "path": "/images/generated/chocolate-v1.png",
+      "prompt": "Use case: scientific-educational. Asset: one square vocabulary flashcard illustration for a primary-school English app. Original new supporting artwork, not a textbook scan. Match the project's existing simple children's classroom cartoons: clear dark hand-inked contour lines, flat cheerful colors, very restrained cel shading, clean simple shapes, no realism, no 3D rendering, no gradients. One easily recognizable subject centered with generous transparent padding. Isolated transparent background. No text, letters, labels, logo, watermark, decorative frame or unrelated objects. Subject must be immediately legible at 96 pixels. Subject: One brown milk-chocolate bar with a clear 2 by 4 grid of raised chocolate squares, partly unwrapped from silver foil. It must unmistakably be a chocolate bar, not meat or cake.",
+      "transparent_background": true,
+      "sha256": "d071a80e630fc8c76dbf3a0b8fc26ad8a4fbb4e0b735deb8450f3a023bece5fa",
+      "reviewed": true
+    },
+    "lemonade": {
+      "path": "/images/generated/lemonade-v1.png",
+      "prompt": "Use case: scientific-educational. Asset: one square vocabulary flashcard illustration for a primary-school English app. Original new supporting artwork, not a textbook scan. Match the project's existing simple children's classroom cartoons: clear dark hand-inked contour lines, flat cheerful colors, very restrained cel shading, clean simple shapes, no realism, no 3D rendering, no gradients. One easily recognizable subject centered with generous transparent padding. Isolated transparent background. No text, letters, labels, logo, watermark, decorative frame or unrelated objects. Subject must be immediately legible at 96 pixels. Subject: A transparent pitcher of pale-yellow lemonade next to one matching filled drinking glass; a visible lemon slice and half lemon establish lemon drink. Simple cartoon treatment.",
+      "transparent_background": true,
+      "sha256": "1ddd63f76a5cc5289a74e81be0d436e58f5b6015b5afdf826f4c68ac101b588d",
+      "reviewed": true
+    },
+    "lorry": {
+      "path": "/images/generated/lorry-v1.png",
+      "prompt": "Use case: scientific-educational. Asset: one square vocabulary flashcard illustration for a primary-school English app. Original new supporting artwork, not a textbook scan. Match the project's existing simple children's classroom cartoons: clear dark hand-inked contour lines, flat cheerful colors, very restrained cel shading, clean simple shapes, no realism, no 3D rendering, no gradients. One easily recognizable subject centered with generous transparent padding. Isolated transparent background. No text, letters, labels, logo, watermark, decorative frame or unrelated objects. Subject must be immediately legible at 96 pixels. Subject: One blue commercial lorry: cab with windshield, connected long rectangular cargo box, visible heavy wheels. Clear side three-quarter view so it is unmistakably a cargo truck, not a bus or small passenger car. No lettering or brand.",
+      "transparent_background": true,
+      "sha256": "88abd73fd7efe9f3e769ec8f50f8af2a6ab3b5e83bc3c42dc8201b65f172d662",
+      "reviewed": true
+    },
+    "meatballs": {
+      "path": "/images/generated/meatballs-v1.png",
+      "prompt": "Use case: scientific-educational. Asset: one square vocabulary flashcard illustration for a primary-school English app. Original new supporting artwork, not a textbook scan. Match the project's existing simple children's classroom cartoons: clear dark hand-inked contour lines, flat cheerful colors, very restrained cel shading, clean simple shapes, no realism, no 3D rendering, no gradients. One easily recognizable subject centered with generous transparent padding. Isolated transparent background. No text, letters, labels, logo, watermark, decorative frame or unrelated objects. Subject must be immediately legible at 96 pixels. Subject: Five distinct round brown cooked meatballs on a small plain white plate. Separate spherical balls with simple shading, absolutely no noodles, rice, sauce mound or minced meat.",
+      "transparent_background": true,
+      "sha256": "54689f5d8415c59a8e9c94b6f2a82773a74691f133cd0dc713d4ca5bb02f2ff9",
+      "reviewed": true
+    },
+    "car": {
+      "path": "/images/generated/car-v1.png",
+      "prompt": "Use case: scientific-educational. Asset: one square vocabulary flashcard illustration for a primary-school English app. Original new supporting artwork, not a textbook scan. Match the project's existing simple children's classroom cartoons: clear dark hand-inked contour lines, flat cheerful colors, very restrained cel shading, clean simple shapes, no realism, no 3D rendering, no gradients. One easily recognizable subject centered with generous transparent padding. Isolated transparent background. No text, letters, labels, logo, watermark, decorative frame or unrelated objects. Subject must be immediately legible at 96 pixels. Subject: One compact red family hatchback car, three-quarter side view, four wheels correctly arranged with two near wheels visible, blue windows and simple headlights. No driver, road, lettering or background.",
+      "transparent_background": true,
+      "sha256": "df21825d9eda42273624f127bab38b81193e709b757bf0dcdeb73920b8c156c5",
+      "reviewed": true
+    },
+    "beans": {
+      "path": "/images/generated/beans-v1.png",
+      "prompt": "Use case: scientific-educational. Asset: one square vocabulary flashcard illustration for a primary-school English app. Original new supporting artwork, not a textbook scan. Match the project's existing simple children's classroom cartoons: clear dark hand-inked contour lines, flat cheerful colors, very restrained cel shading, clean simple shapes, no realism, no 3D rendering, no gradients. One easily recognizable subject centered with generous transparent padding. Isolated transparent background. No text, letters, labels, logo, watermark, decorative frame or unrelated objects. Subject must be immediately legible at 96 pixels. Subject: A small group of about seven separate plump red kidney beans, clear curved bean shapes, some lying flat. One open bean pod beside them makes this a food vocabulary picture. No rice grains or peas.",
+      "transparent_background": true,
+      "sha256": "4d2701c22ff0ba2018310e6b5d63e8e427fc896b64e8e0c41110d345e68388ec",
+      "reviewed": true
+    },
+    "fish": {
+      "path": "/images/generated/fish-v1.png",
+      "prompt": "Original supporting illustration for a primary-school English vocabulary flashcard. Simple cheerful 2D children's classroom cartoon, clear dark ink outline, flat colors, restrained cel shading, transparent background, one subject centered with padding, recognizable at 96px. No words, letters, logos, watermark, scenery or extra characters. Not a textbook scan. Subject: One orange freshwater fish in side view, clear eye, gill, dorsal fin, belly fin and forked tail, unmistakably a fish. No human face or landscape.",
+      "transparent_background": true,
+      "sha256": "7d7153af263fdea928e9231889ad6f2a190f6d425369cb5e5e6efd7fa5258742",
+      "reviewed": true
+    },
+    "rice": {
+      "path": "/images/generated/rice-v1.png",
+      "prompt": "Primary-school English vocabulary flashcard illustration, original supporting art. Simple cheerful 2D classroom cartoon with clear dark outlines, flat bright colors, minimal cel shading, isolated transparent background, centered and easy to recognize at 96 pixels. One small plain white ceramic bowl piled with cooked white rice. Draw the food as many distinct short oval rice grains, not long or curled strands. A small wooden spoon holding a few rice grains beside the bowl. No noodles, spaghetti, chopsticks, cereal, beans, text, letters, logo or watermark. Transparent padding around the whole drawing.",
+      "transparent_background": true,
+      "sha256": "9c331a96fe94c751481c572dbaa1137afd9db87cc4a72f84a6fc4195391df9ba",
+      "reviewed": true
+    },
+    "swim": {
+      "path": "/images/generated/swim-v1.png",
+      "prompt": "Primary-school English vocabulary flashcard illustration, original supporting art. Simple cheerful 2D classroom cartoon with clear dark outlines, flat bright colors, minimal cel shading, isolated transparent background, centered and easy to recognize at 96 pixels. One child with swimming goggles and a modest blue swim top doing a front-crawl swimming stroke in a small patch of blue pool water. One arm reaching forward, face above water, small splashes. Clearly teach the action swim. No diving, boat, float, text, letters, logo or watermark. Transparent padding around the whole drawing.",
+      "transparent_background": true,
+      "sha256": "1529a2e429131010a84ab5ecc6bbe56419a8af9db2e6054709e4b485f1a5d2dc",
+      "reviewed": true
+    }
+  }
+}

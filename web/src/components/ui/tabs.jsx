@@ -18,7 +18,7 @@ const TabsTrigger = React.forwardRef(({ className, active, ...props }, ref) => (
   <button
     ref={ref}
     className={cn(
-      "flex-1 flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-md text-[13px] font-medium cursor-pointer transition-all duration-150 border-0",
+      "flex-1 flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-md text-[13px] font-medium cursor-pointer transition-colors duration-150 border-0",
       active
         ? "bg-surface text-text shadow-[0_0_0_1px_var(--color-border)]"
         : "bg-transparent text-text-light hover:bg-surface-hover hover:text-text-soft",

@@ -14,7 +14,7 @@ const Progress = React.forwardRef(({ className, value = 0, max = 100, indicatorC
     >
       <div
         className={cn(
-          "h-full rounded-[3px] transition-all duration-400 ease-out bg-primary",
+          "h-full rounded-[3px] transition-none ease-out bg-primary",
           indicatorClassName
         )}
         style={{ width: `${pct}%` }}

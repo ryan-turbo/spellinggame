@@ -1,0 +1,11 @@
+{
+  "suitcase.wav": {
+    "source": "Synthetic speech; not the original textbook recording",
+    "engine": "macOS speech synthesis",
+    "voice": "Daniel",
+    "locale": "en-GB",
+    "rate": 145,
+    "text": "suitcase",
+    "format": "PCM 16-bit mono WAV, 22050 Hz"
+  }
+}

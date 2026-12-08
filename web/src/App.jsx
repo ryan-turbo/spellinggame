@@ -1,37 +1,45 @@
+import WordPicture from './components/WordPicture'
+import { unitLabel, spellingGroups } from './lib/learning'
+import PowerUpCompanion from './components/PowerUpCompanion'
+import { findAudioFile } from './lib/media'
+import audioFiles from './data/audio-files.json'
+import { classifyResult } from './lib/results'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { VOCAB as PU2_VOCAB } from './data/pu2_vocab'
 import { PU3_VOCAB } from './data/pu3_vocab'
 import { PU1_VOCAB } from './data/pu1_vocab'
-import { recordGameResult, loadStats } from './pages/StatsPage'
+import { recordGameResult, loadStats } from './lib/stats'
 import StatsPage from './pages/StatsPage'
 import { Button } from './components/ui/button'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from './components/ui/card'
 import { Badge } from './components/ui/badge'
 import { Progress } from './components/ui/progress'
 import { cn } from './lib/utils'
-import { ArrowLeft, Volume2, Lightbulb, Flag, ChevronRight, Search, BookOpen, Trophy, Target, Zap, Star } from 'lucide-react'
+import { ArrowLeft, Volume2, Lightbulb, Flag, ChevronRight, Search, BookOpen, Trophy, Target, Zap, Star, Lock } from 'lucide-react'
 
 const VOCAB = { ...PU1_VOCAB, ...PU2_VOCAB, ...PU3_VOCAB }
 const getAllWordsForVocab = (key) => VOCAB[key]?.words || []
 const getVocabData = (key) => VOCAB[key] || {}
 
 // ─── 工具 ───────────────────────────────────────────────
+let activeAudio = null
 const speak = (text) => {
-  const audio = new Audio(`/audio/${encodeURIComponent(text)}.mp3`)
-  audio.onerror = () => {
+  activeAudio?.pause()
+  window.speechSynthesis?.cancel()
+  const fallback = () => {
     if (!window.speechSynthesis) return
-    window.speechSynthesis.cancel()
-    const u = new SpeechSynthesisUtterance(text)
+    const utterance = new SpeechSynthesisUtterance(text)
+    utterance.lang = 'en-GB'
+    utterance.rate = 0.85
     const voices = window.speechSynthesis.getVoices()
-    const preferred = ['Google UK English Male','Google UK English Female','Microsoft George','Microsoft Hazel','Daniel','Microsoft David']
-    for (const name of preferred) {
-      const v = voices.find(vo => vo.name.includes(name))
-      if (v) { u.voice = v; break }
-    }
-    u.lang = 'en-GB'
-    u.rate = 0.85
-    window.speechSynthesis.speak(u)
+    utterance.voice = voices.find(voice => voice.lang === 'en-GB') || null
+    window.speechSynthesis.speak(utterance)
   }
+  const filename = findAudioFile(text, audioFiles)
+  if (!filename) { fallback(); return }
+  const audio = new Audio(`/audio/${encodeURIComponent(filename)}`)
+  activeAudio = audio
+  audio.onerror = fallback
   audio.play().catch(() => {})
 }
 
@@ -93,219 +101,25 @@ const playCorrectSound = () => {
   } catch {}
 }
 
-// ─── 音节分组建构 ────────────────────────────────
-const splitSyllables = (word, phonetic) => {
-  if (!phonetic) return [{ letters: word, ipa: '' }]
-
-  const wordParts = word.split(' ')
-  if (wordParts.length > 1) {
-    const ipaParts = phonetic.replace(/[\[\]\/]/g, '').split(/\s+/)
-    const results = []
-    if (ipaParts.length > wordParts.length) {
-      const mergedIpaParts = []
-      let ipaIdx = 0
-      for (let wIdx = 0; wIdx < wordParts.length; wIdx++) {
-        if (wIdx === wordParts.length - 1) {
-          mergedIpaParts.push(ipaParts.slice(ipaIdx).join(' '))
-        } else {
-          mergedIpaParts.push(ipaParts[ipaIdx] || '')
-          ipaIdx++
-        }
-      }
-      for (let i = 0; i < wordParts.length; i++) {
-        const ipa = mergedIpaParts[i] || ''
-        const ipaWithSlashes = ipa ? '/' + ipa + '/' : ''
-        const syllables = splitSyllables(wordParts[i], ipaWithSlashes)
-        results.push(...syllables)
-      }
-    } else {
-      for (let i = 0; i < wordParts.length; i++) {
-        const ipa = ipaParts[i] || ''
-        const ipaWithSlashes = ipa ? '/' + ipa + '/' : ''
-        const syllables = splitSyllables(wordParts[i], ipaWithSlashes)
-        results.push(...syllables)
-      }
-    }
-    return results
-  }
-
-  const stripped = phonetic.replace(/[\[\]\/]/g, '')
-  const VOWEL_PHONEMES = [
-    'iː','eɪ','aɪ','ɔɪ','aʊ','ɪə','eə','ʊə',
-    'ɑː','ɔː','uː','ɜː',
-    'ɪ','e','æ','ʌ','ʊ','ə','ɒ','ɔ',
-    'a','i','o','u'
-  ]
-
-  const vowelUnits = []
-  let pos = 0
-  while (pos < stripped.length) {
-    if (stripped[pos] === 'ˈ' || stripped[pos] === 'ˌ') { pos++; continue }
-    let matched = false
-    for (const vp of VOWEL_PHONEMES) {
-      if (stripped.slice(pos, pos + vp.length) === vp) {
-        vowelUnits.push({ ipa: vp, charPos: pos })
-        pos += vp.length
-        matched = true
-        break
-      }
-    }
-    if (!matched) pos++
-  }
-
-  if (vowelUnits.length === 0) return [{ letters: word, ipa: '' }]
-  if (vowelUnits.length === 1) return [{ letters: word, ipa: phonetic }]
-
-  const syllableIpas = []
-  let prevPos = 0
-  for (let i = 1; i < vowelUnits.length; i++) {
-    const gapStart = vowelUnits[i - 1].charPos + vowelUnits[i - 1].ipa.length
-    const gapEnd = vowelUnits[i].charPos
-    const gap = stripped.slice(gapStart, gapEnd)
-    const numCons = gap.replace(/[ˈˌ]/g, '').length
-    if (numCons === 0) {
-      syllableIpas.push(stripped.slice(prevPos, gapStart + 1))
-      prevPos = gapStart + 1
-    } else if (numCons === 1) {
-      syllableIpas.push(stripped.slice(prevPos, gapStart))
-      prevPos = gapStart
-    } else if (numCons === 2) {
-      syllableIpas.push(stripped.slice(prevPos, gapStart + 1))
-      prevPos = gapStart + 1
-    } else {
-      syllableIpas.push(stripped.slice(prevPos, gapStart + 1))
-      prevPos = gapStart + 1
-    }
-  }
-  syllableIpas.push(stripped.slice(prevPos))
-
-  const vowelPhonemes = ['iː','eɪ','aɪ','ɔɪ','aʊ','ɪə','eə','ʊə','ɑː','ɔː','uː','ɜː','ɪ','e','æ','ʌ','ʊ','ə','ɒ','ɔ','a','i','o','u']
-  const hasVowel = (ipa) => vowelPhonemes.some(v => ipa.includes(v))
-  if (syllableIpas.length >= 2 && !hasVowel(syllableIpas[0])) {
-    syllableIpas[1] = syllableIpas[0] + syllableIpas[1]
-    syllableIpas.shift()
-  }
-
-  const CONSONANT_MAP = [
-    { letters: 'sh', ipa: 'ʃ' }, { letters: 'ch', ipa: 'tʃ' }, { letters: 'th', ipa: 'θ' },
-    { letters: 'ph', ipa: 'f' }, { letters: 'wh', ipa: 'w' }, { letters: 'wr', ipa: 'r' },
-    { letters: 'kn', ipa: 'n' }, { letters: 'ng', ipa: 'ŋ' }, { letters: 'ck', ipa: 'k' },
-    { letters: 'sc', ipa: 's' }, { letters: 'gh', ipa: '' }, { letters: 'mb', ipa: 'm' },
-    { letters: 'b', ipa: 'b' }, { letters: 'c', ipa: 'k' }, { letters: 'd', ipa: 'd' },
-    { letters: 'f', ipa: 'f' }, { letters: 'g', ipa: 'ɡ' }, { letters: 'h', ipa: 'h' },
-    { letters: 'j', ipa: 'dʒ' }, { letters: 'k', ipa: 'k' }, { letters: 'l', ipa: 'l' },
-    { letters: 'm', ipa: 'm' }, { letters: 'n', ipa: 'n' }, { letters: 'p', ipa: 'p' },
-    { letters: 'qu', ipa: 'kw' }, { letters: 'r', ipa: 'r' }, { letters: 's', ipa: 's' },
-    { letters: 't', ipa: 't' }, { letters: 'v', ipa: 'v' }, { letters: 'w', ipa: 'w' },
-    { letters: 'x', ipa: 'ks' }, { letters: 'y', ipa: 'j' }, { letters: 'z', ipa: 'z' },
-  ]
-
-  function matchOne(letters, pos, ipa) {
-    if (pos >= letters.length || ipa.length === 0) return { consumedIpa: 0, consumedLetter: 0 }
-    for (const { letters: dl, ipa: di } of CONSONANT_MAP) {
-      if (letters.slice(pos, pos + dl.length).toLowerCase() === dl) {
-        if (di === '') return { consumedIpa: 0, consumedLetter: dl.length }
-        if (ipa.startsWith(di)) return { consumedIpa: di.length, consumedLetter: dl.length }
-      }
-    }
-    const lc = letters[pos]
-    if ('aeiouy'.includes(lc)) {
-      const vowelCombos = [
-        { letters: 'ou', ipa: ['aʊ', 'əʊ', 'ʌ'] },
-        { letters: 'ow', ipa: ['aʊ', 'əʊ'] },
-        { letters: 'oo', ipa: ['uː', 'ʊ'] },
-        { letters: 'ee', ipa: ['iː'] },
-        { letters: 'ea', ipa: ['iː', 'e', 'eɪ'] },
-        { letters: 'ai', ipa: ['eɪ'] }, { letters: 'ay', ipa: ['eɪ'] },
-        { letters: 'oy', ipa: ['ɔɪ'] }, { letters: 'oi', ipa: ['ɔɪ'] },
-        { letters: 'ie', ipa: ['aɪ', 'iː'] },
-        { letters: 'au', ipa: ['ɔː'] }, { letters: 'aw', ipa: ['ɔː'] },
-        { letters: 'ey', ipa: ['eɪ'] }, { letters: 'ei', ipa: ['eɪ'] },
-        { letters: 'ar', ipa: ['ɑː', 'ɒ'] },
-        { letters: 'or', ipa: ['ɔː', 'ɜː'] },
-        { letters: 'er', ipa: ['ɜː'] },
-        { letters: 'ir', ipa: ['ɜː'] }, { letters: 'ur', ipa: ['ɜː'] },
-        { letters: 'ear', ipa: ['ɪə', 'ɜː'] }, { letters: 'air', ipa: ['eə'] },
-        { letters: 'ere', ipa: ['ɪə', 'eə'] }, { letters: 'are', ipa: ['eə'] },
-        { letters: 'oor', ipa: ['ɔː'] }, { letters: 'our', ipa: ['ɔː', 'ʊə'] },
-        { letters: 'a', ipa: ['ɑː', 'æ', 'ɒ', 'eɪ'] },
-        { letters: 'e', ipa: ['e'] },
-        { letters: 'i', ipa: ['ɪ', 'aɪ', 'iː'] },
-        { letters: 'o', ipa: ['ɒ', 'əʊ', 'ʌ'] },
-        { letters: 'u', ipa: ['ʌ', 'ʊ', 'uː', 'ə'] },
-        { letters: 'y', ipa: ['ɪ', 'aɪ'] },
-      ]
-      for (const { letters: vl, ipa: va } of vowelCombos) {
-        if (letters.slice(pos, pos + vl.length).toLowerCase() === vl) {
-          for (const ipaSeq of va) {
-            if (ipa.startsWith(ipaSeq)) return { consumedIpa: ipaSeq.length, consumedLetter: vl.length }
-          }
-        }
-      }
-    }
-    return { consumedIpa: 1, consumedLetter: 1 }
-  }
-
-  function allocateLetters(letters, syllableIpas) {
-    const result = []
-    let lPos = 0
-    for (let si = 0; si < syllableIpas.length; si++) {
-      const ipa = syllableIpas[si].replace(/[ˈˌ]/g, '')
-      let syllLetters = ''
-      let iPos = 0
-      while (iPos < ipa.length && lPos < letters.length) {
-        const { consumedIpa, consumedLetter } = matchOne(letters, lPos, ipa.slice(iPos))
-        if (consumedLetter > 0) {
-          syllLetters += letters.slice(lPos, lPos + consumedLetter)
-          lPos += consumedLetter
-        }
-        iPos += consumedIpa
-      }
-      if (si === syllableIpas.length - 1 && lPos < letters.length) {
-        syllLetters += letters.slice(lPos)
-        lPos = letters.length
-      }
-      result.push(syllLetters)
-    }
-    return result
-  }
-
-  const wordLower = word.replace(/ /g, '').toLowerCase()
-  let letterSyllables = allocateLetters(wordLower, syllableIpas)
-  const ipaLengths = syllableIpas.map(ip => ip.replace(/[ˈˌ]/g, '').length)
-  const needsFallback = letterSyllables.some((s, i) => s.length > ipaLengths[i] * 2 + 1)
-  const totalAllocated = letterSyllables.join('').length
-  if (totalAllocated !== wordLower.length || needsFallback) {
-    const totalIpa = ipaLengths.reduce((a, b) => a + b, 0)
-    if (totalIpa > 0) {
-      let counts = ipaLengths.map(l => Math.round(l / totalIpa * wordLower.length))
-      const diff = wordLower.length - counts.reduce((a, b) => a + b, 0)
-      if (diff > 0) counts[counts.length - 1] += diff
-      if (diff < 0) counts[counts.length - 1] += diff
-      let wPos = 0
-      letterSyllables = []
-      for (const cnt of counts) {
-        letterSyllables.push(wordLower.slice(wPos, wPos + cnt))
-        wPos += cnt
-      }
-    }
-  }
-  return syllableIpas.map((ipa, i) => ({
-    letters: letterSyllables[i] || '',
-    ipa: '/' + ipa + '/'
-  }))
-}
-
 // ─── 通用工具 ──────────────────────────────────────────
-const shuffle = arr => [...arr].sort(() => Math.random() - 0.5)
+const shuffle = arr => {
+  const copy = [...arr]
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[copy[i], copy[j]] = [copy[j], copy[i]]
+  }
+  return copy
+}
 const loadProgress = () => {
-  try { return JSON.parse(localStorage.getItem('pu2_progress') || '{}') } catch { return {} }
+  try {
+    const value = JSON.parse(localStorage.getItem('pu2_progress') || '{}')
+    return value && typeof value === 'object' && !Array.isArray(value) ? value : {}
+  } catch { return {} }
 }
 const saveProgress = p => localStorage.setItem('pu2_progress', JSON.stringify(p))
 
 // ─── 闪卡组件 ──────────────────────────────────────────
 function FlashCard({ word, unitTitle, index, total, onSpeak }) {
-  const imgSrc = word.image ? (word.image.startsWith('/') ? word.image : '/' + word.image) : `/images/${word.word}.png`
   return (
     <div className="flex flex-col items-center gap-3.5 animate-fade-in">
       <div className="w-full flex justify-between text-sm">
@@ -313,10 +127,8 @@ function FlashCard({ word, unitTitle, index, total, onSpeak }) {
         <span className="text-text-light">{index + 1} / {total}</span>
       </div>
       <Card className="flex flex-col items-center p-7 w-full max-w-[500px]">
-        <img src={imgSrc} alt={word.word}
-          className="max-w-[480px] max-h-[320px] w-auto h-auto object-contain mb-4 bg-white rounded-[10px] p-4"
-          onError={e => { e.target.style.display = 'none' }} />
-        <span className="text-[30px] font-bold tracking-[-0.3px] text-center mt-4">{word.word}</span>
+        <WordPicture word={word} className="max-w-full max-h-[280px] object-contain bg-white rounded-lg p-4" />
+        <span className="text-[30px] font-semibold tracking-normal text-center mt-4">{word.word}</span>
         <span className="text-[17px] text-primary text-center mt-1.5">{word.phonetic}</span>
         <div className="text-lg leading-relaxed text-center my-3.5 text-text">{word.definition}</div>
         <Button variant="primaryLight" size="icon" onClick={() => onSpeak(word.word)}>
@@ -327,9 +139,9 @@ function FlashCard({ word, unitTitle, index, total, onSpeak }) {
   )
 }
 
-// ─── 字母输入框组件（音节分组版）──────────────────────
-function LetterInput({ word, phonetic, onDone, disabled, vals, setVals }) {
-  const syllables = splitSyllables(word, phonetic)
+// ─── 字母输入框组件（短语按单词分组）──────────────────────
+function LetterInput({ word, phonetic, onDone, disabled, vals, setVals, showFeedback }) {
+  const syllables = spellingGroups(word)
   let globalIdx = 0
   const flat = []
   syllables.forEach(syl => {
@@ -360,7 +172,7 @@ function LetterInput({ word, phonetic, onDone, disabled, vals, setVals }) {
     setVals(next)
     if (char) playKeySound(0.7 + (i / total) * 0.8)
     if (char && i < total - 1) inputsRef.current[i + 1]?.focus()
-    if (char && i === total - 1) setTimeout(() => onDone(next.join('')), 50)
+    if (char && flat.every((_, index) => next[index])) onDone(next.join(''))
   }
 
   const handleKeyDown = (i, e) => {
@@ -376,16 +188,20 @@ function LetterInput({ word, phonetic, onDone, disabled, vals, setVals }) {
       const entered = vals[gi]?.toLowerCase()
       const expected = flat[gi].ch
       let cls = 'letter-box'
-      if (entered) cls += entered === expected ? ' letter-correct' : ' letter-wrong'
+      if (entered && showFeedback) cls += entered === expected ? ' letter-correct' : ' letter-wrong'
       boxes.push(
         <input
           key={gi}
           ref={el => inputsRef.current[gi] = el}
           className={cls}
-          value={vals[gi]}
+          value={vals[gi] || ''}
           onChange={e => handleChange(gi, e.target.value)}
           onKeyDown={e => handleKeyDown(gi, e)}
           maxLength={1}
+          aria-label={`Letter ${gi + 1} of ${total}`}
+          autoCapitalize="none"
+          autoComplete="off"
+          spellCheck={false}
           disabled={disabled}
           autoFocus={gi === 0}
         />
@@ -398,7 +214,7 @@ function LetterInput({ word, phonetic, onDone, disabled, vals, setVals }) {
     <div className="syllable-group-row">
       {syllables.map((syl, si) => (
         <div key={si} className="syllable-group">
-          <span className="syllable-ipa">{syl.ipa}</span>
+          {syl.ipa && <span className="syllable-ipa">{syl.ipa}</span>}
           <div className="syllable-boxes">
             {sylBoxes[si]?.boxes}
           </div>
@@ -409,8 +225,8 @@ function LetterInput({ word, phonetic, onDone, disabled, vals, setVals }) {
 }
 
 // ─── 闯关游戏 ───────────────────────────────
-function SpellingGame({ unitKey, unitTitle, allWords, onComplete, onBack }) {
-  const [queue] = useState(() => shuffle(allWords).slice(0, 10))
+function SpellingGame({ unitKey, unitTitle, allWords, onComplete, onBack, isReview = false, onReview }) {
+  const [queue] = useState(() => shuffle([...new Map(allWords.map(word => [word.word.toLowerCase(), word])).values()]).slice(0, 10))
   const [current, setCurrent] = useState(0)
   const [score, setScore] = useState(0)
   const [feedback, setFeedback] = useState(null)
@@ -419,12 +235,13 @@ function SpellingGame({ unitKey, unitTitle, allWords, onComplete, onBack }) {
   const [wordResults, setWordResults] = useState([])
   const [submitted, setSubmitted] = useState(false)
   const [inputVals, setInputVals] = useState([])
-  const w = queue[current]
+  const w = queue[current] || { word: '', definition: '', phonetic: '' }
 
   useEffect(() => {
+    if (finished || !w.word) return
     const t = setTimeout(() => speak(w.word), 400)
-    return () => clearTimeout(t)
-  }, [current, w.word])
+    return () => { clearTimeout(t); activeAudio?.pause(); window.speechSynthesis?.cancel() }
+  }, [current, w.word, finished])
 
   useEffect(() => {
     setFeedback(null)
@@ -432,74 +249,93 @@ function SpellingGame({ unitKey, unitTitle, allWords, onComplete, onBack }) {
     setInputVals(Array(w.word.length).fill(''))
   }, [current, w.word])
 
-  const handleEnter = useCallback((e) => {
-    if (e.key === 'Enter') {
-      const typed = inputVals.join('')
-      const expected = w.word.replace(/ /g, '')
-      if (typed.length === expected.length && typed.toLowerCase() === expected.toLowerCase()) {
-        if (!submitted) {
-          setFeedback('correct')
-          setScore(s => s + 1)
-          setWordResults(r => [...r, { word: w.word, correct: true }])
-          setSubmitted(true)
-          playCorrectSound()
-        }
-        setTimeout(() => {
-          if (current + 1 >= queue.length) setFinished(true)
-          else { setCurrent(c => c + 1); setHintLevel(0); setInputVals([]) }
-        }, 400)
-      }
-    }
-  }, [inputVals, w.word, submitted, current, queue.length])
+  const mistakes = useRef(0)
+  const locked = useRef(false)
+  const transitionTimer = useRef(null)
+  const recorded = useRef(false)
+  useEffect(() => () => clearTimeout(transitionTimer.current), [])
 
-  useEffect(() => {
-    window.addEventListener('keydown', handleEnter)
-    return () => window.removeEventListener('keydown', handleEnter)
-  }, [handleEnter])
+  const advance = useCallback((delay) => {
+    if (transitionTimer.current || finished) return
+    transitionTimer.current = setTimeout(() => {
+      transitionTimer.current = null
+      if (current + 1 >= queue.length) setFinished(true)
+      else {
+        locked.current = false
+        mistakes.current = 0
+        setCurrent(c => c + 1)
+        setHintLevel(0)
+        setSubmitted(false)
+        setInputVals([])
+      }
+    }, delay)
+  }, [current, queue.length])
 
   const handleDone = useCallback((typed) => {
+    if (locked.current) return
     const expected = w.word.replace(/ /g, '')
     const correct = typed.toLowerCase() === expected.toLowerCase()
-    if (correct) {
-      setFeedback('correct')
-      setScore(s => s + 1)
-      setWordResults(r => [...r, { word: w.word, correct: true }])
-      setSubmitted(true)
-      playCorrectSound()
-    } else {
-      setFeedback('wrong')
-      setWordResults(r => [...r, { word: w.word, correct: false }])
+    if (typed.length !== expected.length) return
+    if (!correct) { mistakes.current++; setFeedback('wrong'); return }
+    locked.current = true
+    setFeedback('correct')
+    const result = classifyResult({ correct: true, mistakes: mistakes.current, hintLevel })
+    if (result.correct) setScore(s => s + 1)
+    setWordResults(r => [...r, { word: w.word, unitKey: w.unitKey || unitKey, ...result }])
+    setSubmitted(true)
+    playCorrectSound()
+  }, [w.word, hintLevel])
+
+  useEffect(() => {
+    const handleEnter = e => {
+      if (e.key !== 'Enter' || e.repeat) return
+      if (submitted) { if (e.target?.closest('button')) return; e.preventDefault(); advance(150) }
+      else handleDone(inputVals.join(''))
     }
-  }, [w.word])
+    window.addEventListener('keydown', handleEnter)
+    return () => window.removeEventListener('keydown', handleEnter)
+  }, [submitted, advance, handleDone, inputVals])
 
   const giveUp = () => {
-    setWordResults(r => [...r, { word: w.word, correct: false }])
+    if (locked.current) return
+    locked.current = true
+    setFeedback('skipped')
+    setWordResults(r => [...r, { word: w.word, unitKey: w.unitKey || unitKey, ...classifyResult({ correct: false, mistakes: mistakes.current, hintLevel }) }])
     speak(w.word)
-    setTimeout(() => {
-      if (current + 1 >= queue.length) setFinished(true)
-      else { setCurrent(c => c + 1); setHintLevel(0); setSubmitted(false); setInputVals([]) }
-    }, 1800)
+    setSubmitted(true)
   }
 
   useEffect(() => {
-    if (!finished) return
+    if (!finished || recorded.current) return
+    recorded.current = true
     const prog = loadProgress()
-    const prev = prog[unitKey] || { bestScore: 0, completed: false }
-    prog[unitKey] = { bestScore: Math.max(prev.bestScore, score), completed: true }
-    saveProgress(prog)
-    recordGameResult({ unitKey, score, total: queue.length, wordResults })
+    const prev = prog[unitKey] || {}
+    if (/^pu[123]u\d+$/.test(unitKey)) {
+      prog[unitKey] = { ...prev, bestScore: Math.max(Number(prev.bestScore) || 0, score), completed: true }
+      saveProgress(prog)
+    }
+    recordGameResult({ unitKey, score, total: queue.length, wordResults, mode: isReview ? 'review' : 'challenge' })
   }, [finished])
+
+  if (!queue.length) return <div role="status">No words to practise. <Button onClick={onBack}>Back</Button></div>
 
   if (finished) {
     const pct = Math.round((score / queue.length) * 100)
     return (
       <div className="flex justify-center items-center min-h-[60vh] animate-scale-in">
-        <Card className="p-11 text-center max-w-[380px] w-full shadow-[0_0_0_1px_var(--color-border),var(--shadow-lg)] rounded-[18px]">
-          <h2 className="text-[30px] font-bold mb-6">🎉 Round Complete!</h2>
-          <div className="text-[64px] font-bold text-primary leading-none tracking-[-2px]">{score} / {queue.length}</div>
+        <Card className="p-11 text-center max-w-[380px] w-full border border-border rounded-[18px]">
+          <h2 className="text-[30px] font-semibold mb-6">Round complete</h2>
+          <div className="text-[64px] font-semibold text-primary leading-none tracking-normal">{score} / {queue.length}</div>
           <Progress value={score} max={queue.length} className="my-6 h-[10px]" indicatorClassName="bg-accent" />
-          <p className="text-[15px] text-text-soft mb-7">{pct}% correct</p>
-          <Button onClick={onComplete}>Back to Menu</Button>
+          <p className="text-[15px] text-text-soft mb-3">{pct}% independently correct</p>
+          <p className="text-xs text-text-soft mb-7">
+            {wordResults.filter(r => r.outcome === 'retried').length} after retry · {wordResults.filter(r => r.outcome === 'hinted').length} with hints · {wordResults.filter(r => r.outcome === 'gaveUp').length} skipped
+          </p>
+          <p className="text-sm text-text-light mb-5">This round practises {queue.length} words, not the whole unit.</p>
+          <div className="flex flex-wrap justify-center gap-3">
+            {onReview && wordResults.some(result => !result.correct) && <Button onClick={() => onReview(wordResults.filter(result => !result.correct).map(result => ({ ...queue.find(word => word.word === result.word), unitKey: result.unitKey })))}>Practise these words</Button>}
+            <Button variant="outline" onClick={onComplete}>Back to menu</Button>
+          </div>
         </Card>
       </div>
     )
@@ -507,7 +343,6 @@ function SpellingGame({ unitKey, unitTitle, allWords, onComplete, onBack }) {
 
   const hintText = hintLevel === 1 ? `First letter: ${w.word[0].toUpperCase()}...`
     : hintLevel === 2 ? `Answer: ${w.word}` : null
-  const imgSrc = w.image ? (w.image.startsWith('/') ? w.image : '/' + w.image) : `/images/${w.word}.png`
 
   return (
     <div className="flex flex-col items-center gap-3.5 animate-fade-in">
@@ -515,20 +350,18 @@ function SpellingGame({ unitKey, unitTitle, allWords, onComplete, onBack }) {
         <Button variant="ghost" size="sm" onClick={onBack}>
           <ArrowLeft size={16} /> Back
         </Button>
-        <span className="text-[15px] font-semibold flex-1">{unitTitle}</span>
-        <span className="text-base font-bold text-accent">🏆 {score} pts</span>
+        <span className="text-[15px] font-semibold flex-1">{isReview ? `${unitLabel(w.unitKey)} · Review` : unitTitle}</span>
+        <span className="text-base font-semibold text-accent">{score} pts</span>
       </div>
 
       <Progress value={current} max={queue.length} />
 
       <div className={cn("phase-tag", feedback === 'correct' && 'phase-correct', feedback === 'wrong' && 'phase-wrong')}>
-        {feedback === 'correct' ? '✨ Correct! Press Enter to continue' : feedback === 'wrong' ? 'Try Again' : `Q${current + 1} / ${queue.length}`}
+        {feedback === 'correct' ? 'Correct · Ready for the next word' : feedback === 'wrong' ? 'Try again' : feedback === 'skipped' ? `Answer: ${w.word}` : `Q${current + 1} / ${queue.length}`}
       </div>
 
       <Card className="w-full max-w-[480px] flex flex-col items-center p-7 gap-3">
-        <img src={imgSrc} alt={w.word}
-          className="max-w-[200px] max-h-[200px] w-auto h-auto object-contain mb-1.5 bg-white rounded-[10px] p-3"
-          onError={e => { e.target.style.display = 'none' }} />
+        <WordPicture word={w} clue className="max-w-[200px] max-h-[200px] object-contain bg-white rounded-lg p-3" />
         <div className="text-base leading-relaxed text-center max-w-[440px] text-text">{w.definition}</div>
         <div className="text-base text-primary">{w.phonetic}</div>
       </Card>
@@ -537,16 +370,17 @@ function SpellingGame({ unitKey, unitTitle, allWords, onComplete, onBack }) {
         <Volume2 size={16} /> Listen Again
       </Button>
 
-      <LetterInput word={w.word} phonetic={w.phonetic} onDone={handleDone} disabled={feedback === 'correct'} vals={inputVals} setVals={setInputVals} />
+      <LetterInput key={current} word={w.word} phonetic={w.phonetic} showFeedback={feedback === 'wrong' || submitted} onDone={handleDone} disabled={feedback === 'correct' || locked.current} vals={inputVals} setVals={setInputVals} />
 
       <div className="flex gap-2.5">
-        <Button variant="coral" onClick={() => setHintLevel(h => Math.min(h + 1, 2))} disabled={hintLevel === 2}>
-          <Lightbulb size={16} /> Hint {hintLevel + 1}/2
+        <Button variant="coral" onClick={() => setHintLevel(h => Math.min(h + 1, 2))} disabled={hintLevel === 2 || locked.current}>
+          <Lightbulb size={16} /> Hint {Math.min(hintLevel + 1, 2)}/2
         </Button>
-        <Button variant="outline" onClick={giveUp}>
+        <Button variant="outline" onClick={giveUp} disabled={locked.current}>
           <Flag size={16} /> Give Up
         </Button>
       </div>
+      {submitted && <Button onClick={() => advance(150)}>{current + 1 === queue.length ? 'See results' : 'Next word'} <ChevronRight size={16} /></Button>}
       {hintText && <div className="text-base text-coral font-semibold text-center">{hintText}</div>}
     </div>
   )
@@ -555,8 +389,8 @@ function SpellingGame({ unitKey, unitTitle, allWords, onComplete, onBack }) {
 // ─── 辅助：单元闪卡浏览 ─────────────────────────────
 function UnitFlashcardView({ unitKey, VOCAB, progress, refresh, startIdx = 0, onBack }) {
   const unit = VOCAB[unitKey]
-  const words = (unit?.words || []).map(w => ({ ...w, unitTitle: unit.title }))
-  const [idx, setIdx] = useState(startIdx)
+  const words = (unit?.words || []).map(w => ({ ...w, unitTitle: `${unitLabel(unitKey)} · ${unit.title}` }))
+  const [idx, setIdx] = useState(() => Math.max(0, Math.min(startIdx, words.length - 1)))
   const [mastered, setMastered] = useState(() => {
     const p = loadProgress()
     return p[unitKey]?.masteredWords || []
@@ -581,13 +415,13 @@ function UnitFlashcardView({ unitKey, VOCAB, progress, refresh, startIdx = 0, on
       )}
       <FlashCard word={words[idx]} unitTitle={words[idx].unitTitle} index={idx} total={words.length} onSpeak={speak} />
       <div className="flex gap-2.5 justify-center mt-6">
-        <Button variant="secondary" onClick={() => setIdx(i => Math.max(0, i - 1))}>
+        <Button variant="secondary" disabled={idx === 0} onClick={() => setIdx(i => Math.max(0, i - 1))}>
           ← Prev
         </Button>
         <Button variant={mastered.includes(words[idx].word) ? "gold" : "default"} onClick={toggleM}>
-          {mastered.includes(words[idx].word) ? '✓ Mastered' : 'Mark Mastered'}
+          {mastered.includes(words[idx].word) ? 'Marked as learned' : 'Mark as learned'}
         </Button>
-        <Button variant="secondary" onClick={() => setIdx(i => Math.min(words.length - 1, i + 1))}>
+        <Button variant="secondary" disabled={idx === words.length - 1} onClick={() => setIdx(i => Math.min(words.length - 1, i + 1))}>
           Next →
         </Button>
       </div>
@@ -622,45 +456,45 @@ function BrowseAllView({ VOCAB, PU1_VOCAB, PU2_VOCAB, PU3_VOCAB, progress, onBac
   const visible = getWords()
 
   return (
-    <div className="max-w-[860px] mx-auto animate-fade-in">
-      <div className="flex items-center gap-3.5 mb-[18px]">
+    <div className="max-w-[1080px] mx-auto animate-fade-in">
+      <div className="flex items-center gap-3.5 mb-[20px]">
         <Button variant="ghost" size="sm" onClick={onBack}>
           <ArrowLeft size={16} />
         </Button>
-        <h2 className="text-2xl font-bold tracking-[-0.3px]">All Words</h2>
+        <h2 className="text-2xl font-semibold tracking-normal">All Words</h2>
       </div>
 
       {/* Course selector tabs */}
       <div className="flex gap-1.5 mb-3.5">
         {[
-          { key: 'pu1', icon: '🌱', label: 'PU1' },
-          { key: 'pu2', icon: '📚', label: 'PU2' },
-          { key: 'pu3', icon: '🚀', label: 'PU3' },
+          { key: 'pu1', icon: BookOpen, label: 'PU1' },
+          { key: 'pu2', icon: BookOpen, label: 'PU2' },
+          { key: 'pu3', icon: BookOpen, label: 'PU3' },
         ].map(c => (
           <button
             key={c.key}
             onClick={() => { setCourseFilter(c.key); setUnitFilter(c.key === 'pu1' ? 'pu1u0' : (c.key === 'pu2' ? 'pu2u1' : 'pu3u1')) }}
             className={cn(
-              "flex-1 rounded-md py-2.5 px-4 text-sm font-semibold cursor-pointer transition-all duration-150 border-0",
+              "flex-1 rounded-md py-2.5 px-4 text-sm font-semibold cursor-pointer transition-colors duration-150 border-0",
               courseFilter === c.key
-                ? "bg-surface text-text shadow-[0_0_0_1px_var(--color-border)]"
-                : "bg-bg-deep text-text-light hover:bg-surface-hover hover:text-text-soft shadow-[inset_0_1px_3px_rgba(0,0,0,0.1)]"
+                ? "bg-surface text-text border border-border"
+                : "bg-bg-deep text-text-light hover:bg-surface-hover hover:text-text-soft border border-border"
             )}
           >
-            {c.icon} {c.label}
+            <c.icon size={18} /> {c.label}
           </button>
         ))}
       </div>
 
       {/* Unit filter tabs */}
-      <div className="flex flex-wrap gap-2 mb-[18px]">
+      <div className="flex flex-wrap gap-2 mb-[20px]">
         <button
           onClick={() => setUnitFilter('all')}
           className={cn(
-            "rounded-[18px] px-3.5 py-1.5 text-[13px] cursor-pointer transition-all duration-150 border-0",
+            "rounded-[18px] px-3.5 py-1.5 text-[13px] cursor-pointer transition-colors duration-150 border-0",
             unitFilter === 'all'
-              ? "bg-primary text-white shadow-[0_0_0_1px_var(--color-primary)]"
-              : "bg-surface text-text-light shadow-[0_0_0_1px_var(--color-border)] hover:bg-surface-hover hover:text-text-soft"
+              ? "bg-primary text-white border border-border"
+              : "bg-surface text-text-light border border-border hover:bg-surface-hover hover:text-text-soft"
           )}
         >
           All
@@ -670,13 +504,13 @@ function BrowseAllView({ VOCAB, PU1_VOCAB, PU2_VOCAB, PU3_VOCAB, progress, onBac
             key={k}
             onClick={() => setUnitFilter(k)}
             className={cn(
-              "rounded-[18px] px-3.5 py-1.5 text-[13px] cursor-pointer transition-all duration-150 border-0",
+              "rounded-[18px] px-3.5 py-1.5 text-[13px] cursor-pointer transition-colors duration-150 border-0",
               unitFilter === k
-                ? "bg-primary text-white shadow-[0_0_0_1px_var(--color-primary)]"
-                : "bg-surface text-text-light shadow-[0_0_0_1px_var(--color-border)] hover:bg-surface-hover hover:text-text-soft"
+                ? "bg-primary text-white border border-border"
+                : "bg-surface text-text-light border border-border hover:bg-surface-hover hover:text-text-soft"
             )}
           >
-            {k.replace('pu1u','PU1U').replace('pu2u','PU2U').replace('pu3u','PU3U')}
+            {k.replace(/^pu[123]u/, 'Unit ')}
           </button>
         ))}
       </div>
@@ -687,19 +521,14 @@ function BrowseAllView({ VOCAB, PU1_VOCAB, PU2_VOCAB, PU3_VOCAB, progress, onBac
 
       <div className="grid grid-cols-[repeat(auto-fill,minmax(100px,1fr))] gap-3">
         {visible.map((w) => (
-          <div
-            key={w.word}
+          <button type="button"
+            key={`${w.unitKey}:${w.word}`}
             onClick={() => onFlashcard(w.unitKey, w.wordIndexInUnit)}
-            className="bg-surface shadow-[0_0_0_1px_var(--color-border)] rounded-[10px] p-3 text-center cursor-pointer transition-all duration-150 flex flex-col items-center gap-1.5 hover:shadow-[0_0_0_1px_var(--color-border-hover),0_4px_12px_rgba(0,0,0,0.25),0_2px_4px_rgba(0,0,0,0.2),0_0_20px_rgba(106,95,193,0.3)] hover:-translate-y-0.5"
+            className="bg-surface border border-border rounded-[10px] p-3 text-center cursor-pointer transition-colors duration-150 flex flex-col items-center gap-1.5 border border-border "
           >
-            <img
-              src={w.image ? (w.image.startsWith('/') ? w.image : '/' + w.image) : `/images/${w.word}.png`}
-              alt={w.word}
-              className="w-14 h-14 object-contain bg-white rounded-md p-1"
-              onError={e => { e.target.style.opacity = '0.2'; e.target.style.filter = 'grayscale(1)' }}
-            />
+            <WordPicture word={w} decorative className="w-14 h-14 object-contain bg-white rounded-md p-1" />
             <span className="text-[13px] font-semibold break-all leading-[1.3]">{w.word}</span>
-          </div>
+          </button>
         ))}
       </div>
     </div>
@@ -714,19 +543,19 @@ if (window.speechSynthesis) {
 
 const COURSES = [
   {
-    id: 'PU1', icon: '🌱', title: 'Hello', subtitle: '183 Words · 10 Units',
+    id: 'PU1', icon: BookOpen, title: 'Hello', subtitle: '183 Words · 10 Units',
     color: '#22c55e', bg: '#bbf7d0',
     units: ['pu1u0','pu1u1','pu1u2','pu1u3','pu1u4','pu1u5','pu1u6','pu1u7','pu1u8','pu1u9'],
     locked: false,
   },
   {
-    id: 'PU2', icon: '📚', title: 'Meet the Family', subtitle: '168 Words · 9 Units',
+    id: 'PU2', icon: BookOpen, title: 'Meet the Family', subtitle: '168 Words · 9 Units',
     color: '#3b82f6', bg: '#dbeafe',
     units: ['pu2u1','pu2u2','pu2u3','pu2u4','pu2u5','pu2u6','pu2u7','pu2u8','pu2u9'],
     locked: false,
   },
   {
-    id: 'PU3', icon: '🚀', title: 'Welcome to Diversicus', subtitle: '143 Words · 9 Units',
+    id: 'PU3', icon: BookOpen, title: 'Welcome to Diversicus', subtitle: '143 Words · 9 Units',
     color: '#8b5cf6', bg: '#ede9fe',
     units: ['pu3u1','pu3u2','pu3u3','pu3u4','pu3u5','pu3u6','pu3u7','pu3u8','pu3u9'],
     locked: false,
@@ -740,6 +569,9 @@ export default function App() {
   const [unitView, setUnitView] = useState(null)
   const [startWordIdx, setStartWordIdx] = useState(0)
   const [showStats, setShowStats] = useState(false)
+  const [reviewWords, setReviewWords] = useState(null)
+  const [reviewId, setReviewId] = useState(0)
+  const startReview = words => { if (!words.length) return; setActiveCourse(null); setActiveUnit(null); setUnitView(null); setReviewWords(words); setReviewId(id => id + 1); setShowStats(false) }
   const [progress, setProgress] = useState(loadProgress)
   const refresh = () => setProgress(loadProgress())
 
@@ -755,11 +587,16 @@ export default function App() {
 
   const onFirstClick = useCallback(() => initOnInteraction(), [initOnInteraction])
 
+  if (reviewWords) return <div className="max-w-[720px] mx-auto px-4 py-8" onClick={onFirstClick}>
+    <SpellingGame key={`review-${reviewId}`} unitKey="review" unitTitle="Words to practise" allWords={reviewWords} isReview onReview={startReview}
+      onComplete={() => { setReviewWords(null); refresh(); setShowStats(true) }} onBack={() => { setReviewWords(null); refresh(); setShowStats(true) }} />
+  </div>
+
   // ── 统计页面 ─────────────────────────────────────
   if (showStats) {
     return (
-      <div className="max-w-[860px] mx-auto px-6 py-8" onClick={onFirstClick}>
-        <StatsPage onBack={() => setShowStats(false)} />
+      <div className="max-w-[1080px] mx-auto px-6 py-8" onClick={onFirstClick}>
+        <StatsPage onReview={startReview} onSpeak={speak} onBack={() => { refresh(); setShowStats(false) }} />
       </div>
     )
   }
@@ -768,7 +605,7 @@ export default function App() {
   if (activeCourse && unitView) {
     const words = unitView === 'random'
       ? (() => {
-          const all = activeCourse.units.flatMap(k => VOCAB[k]?.words || [])
+          const all = activeCourse.units.flatMap(k => (VOCAB[k]?.words || []).map(word => ({ ...word, unitKey: k })))
           const arr = [...all]
           for (let i = arr.length - 1; i > 0; i--) {
             const j = Math.floor(Math.random() * (i + 1));
@@ -781,7 +618,7 @@ export default function App() {
       : unitView === 'flashcard' ? getVocabData(activeUnit)?.title
       : getVocabData(activeUnit)?.title
     return (
-      <div className="max-w-[860px] mx-auto px-6 py-8" onClick={onFirstClick}>
+      <div className="max-w-[1080px] mx-auto px-6 py-8" onClick={onFirstClick}>
         <Card className="p-6 mt-5">
           <div className="mb-3.5 pb-3 border-b border-border">
             <Button variant="ghost" size="sm" onClick={() => { setActiveCourse(null); setActiveUnit(null); setUnitView(null) }}>
@@ -796,8 +633,8 @@ export default function App() {
           )}
           {(unitView === 'spelling' || unitView === 'random') && (
             <SpellingGame
-              key={`${unitView}-${activeUnit || 'all'}-${Date.now()}`}
-              unitKey={activeUnit || 'random'} unitTitle={title} allWords={words}
+              key={`${unitView}-${activeUnit || activeCourse.id}`}
+              unitKey={activeUnit || `random-${activeCourse.id}`} unitTitle={`${activeUnit ? unitLabel(activeUnit) : activeCourse.id.replace('PU', 'Power Up ')} · ${title}`} allWords={words} onReview={startReview}
               onComplete={() => { refresh(); setUnitView(null); setActiveUnit(null) }}
               onBack={() => { setUnitView(null); setActiveUnit(null) }}
             />
@@ -810,23 +647,23 @@ export default function App() {
   // ── 第二级：课程内（单元列表） ─────────────────
   if (activeCourse) {
     return (
-      <div className="max-w-[860px] mx-auto px-6 py-6" onClick={onFirstClick}>
+      <div className="max-w-[1080px] mx-auto px-6 py-6" onClick={onFirstClick}>
         <Button variant="ghost" size="sm" onClick={() => { setActiveCourse(null); setActiveUnit(null); setUnitView(null) }} className="mb-4">
           <ArrowLeft size={16} /> Back to Courses
         </Button>
 
-        <div className="flex items-center gap-4 bg-bg-deep rounded-[14px] p-5 mb-5 shadow-[inset_0_1px_3px_rgba(0,0,0,0.1)]">
-          <span className="text-5xl">{activeCourse.icon}</span>
+        <div className="flex items-center gap-4 bg-bg-deep rounded-[14px] p-5 mb-5 border border-border">
+          <BookOpen size={32} className="text-primary" />
           <div>
-            <h1 className="text-2xl font-bold tracking-[-0.3px] text-text">{activeCourse.id} · {activeCourse.title}</h1>
-            <p className="text-[13px] text-text-light mt-1">{activeCourse.subtitle}</p>
+            <h1 className="text-2xl font-semibold tracking-normal text-text">{activeCourse.id.replace('PU', 'Power Up ')} · {activeCourse.title}</h1>
+            <p className="text-[13px] text-text-light mt-1">{activeCourse.units.reduce((sum, key) => sum + (VOCAB[key]?.words.length || 0), 0)} words · {activeCourse.units.length} units</p>
           </div>
         </div>
 
         <div className="mb-5">
           <button
             onClick={() => { setUnitView('random'); setActiveUnit(null) }}
-            className="w-full flex items-center justify-center gap-2.5 bg-surface rounded-[14px] py-4 px-6 text-sm font-semibold text-text uppercase tracking-[0.4px] cursor-pointer transition-all duration-150 border-0 shadow-[0_0_0_1px_var(--color-border),inset_0_1px_3px_rgba(0,0,0,0.1)] hover:bg-surface-hover hover:shadow-[0_0_0_1px_var(--color-border-hover),0_4px_12px_rgba(0,0,0,0.25),0_2px_4px_rgba(0,0,0,0.2),inset_0_1px_3px_rgba(0,0,0,0.1)]"
+            className="w-full flex items-center justify-center gap-2.5 bg-surface rounded-[14px] py-4 px-6 text-sm font-semibold text-text  tracking-normal cursor-pointer transition-colors duration-150 border-0 border border-border hover:bg-surface-hover border border-border"
           >
             <Zap size={18} /> Random Challenge (10 words)
           </button>
@@ -840,28 +677,28 @@ export default function App() {
             const done = prog.completed
             const stars = prog.bestScore ? Math.min(3, Math.ceil(prog.bestScore / 4)) : 0
             return (
-              <Card key={key} className={cn("p-4 flex flex-col gap-2 transition-all duration-150 hover:-translate-y-0.5 hover:shadow-[0_0_0_1px_var(--color-border-hover),var(--shadow),var(--shadow-glow)]", done && "shadow-[0_0_0_1px_rgba(194,239,78,0.25)]")}>
+              <Card key={key} className={cn("p-4 flex flex-col gap-2 transition-colors duration-150  border border-border", done && "border border-border")}>
                 <div className="flex items-center justify-between">
                   <Badge variant={done ? "success" : "default"}>
-                    {key.replace('pu3u', 'PU3U').replace('pu2u', 'PU2U').replace('pu1u', 'PU1U')}
+                    {unitLabel(key)}
                   </Badge>
-                  {done && <span className="text-sm text-coral">{'★'.repeat(stars)}</span>}
+                  {done && <span className="flex gap-1 text-primary" aria-label={`${stars} stars`}>{Array.from({length: stars}, (_, i) => <Star key={i} size={16} />)}</span>}
                 </div>
                 <div className="py-1.5 px-2 rounded-md bg-bg-deep">
                   <h3 className="text-[15px] font-semibold text-text leading-[1.3]">{unit.title}</h3>
                 </div>
-                <p className="text-xs text-text-light ml-2 my-0.5">{unit.words.length} words</p>
+                <p className="text-xs text-text-light ml-2 my-0.5">{unit.words.length} words{done ? ' · Round practised' : ''}</p>
                 <div className="flex gap-2 mt-1.5">
                   <button
                     onClick={() => { setActiveUnit(key); setUnitView('spelling') }}
-                    className="flex flex-col items-center gap-1 flex-1 py-2.5 px-2 rounded-[10px] cursor-pointer border-0 text-xs font-semibold uppercase tracking-[0.2px] transition-all duration-150 bg-primary-light text-primary hover:bg-[rgba(106,95,193,0.25)] active:scale-[0.96]"
+                    className="flex flex-col items-center gap-1 flex-1 py-2.5 px-2 rounded-[10px] cursor-pointer border-0 text-xs font-semibold  tracking-normal transition-colors duration-150 bg-primary-light text-primary hover:bg-[rgba(49,91,70,0.12)] active:scale-[0.96]"
                   >
                     <Target size={20} />
                     <span>Challenge</span>
                   </button>
                   <button
-                    onClick={() => { setActiveUnit(key); setUnitView('flashcard') }}
-                    className="flex flex-col items-center gap-1 flex-1 py-2.5 px-2 rounded-[10px] cursor-pointer border-0 text-xs font-semibold uppercase tracking-[0.2px] transition-all duration-150 bg-coral-bg text-coral hover:bg-[rgba(255,178,135,0.2)] active:scale-[0.96]"
+                    onClick={() => { setStartWordIdx(0); setActiveUnit(key); setUnitView('flashcard') }}
+                    className="flex flex-col items-center gap-1 flex-1 py-2.5 px-2 rounded-[10px] cursor-pointer border-0 text-xs font-semibold  tracking-normal transition-colors duration-150 bg-coral-bg text-coral hover:bg-[rgba(49,91,70,0.08)] active:scale-[0.96]"
                   >
                     <BookOpen size={20} />
                     <span>Learn</span>
@@ -877,20 +714,21 @@ export default function App() {
 
   // ── 首页 ────────────────────────────────
   return (
-    <div className="max-w-[860px] mx-auto px-6 py-8 pb-16" onClick={onFirstClick}>
+    <div className="max-w-[1080px] mx-auto px-6 py-8 pb-16" onClick={onFirstClick}>
       {/* Header */}
-      <header className="text-center py-12">
-        <h1 className="text-[40px] font-bold tracking-[-0.5px] leading-[1.1] text-text">🎯 Spelling Academy</h1>
-        <p className="text-[15px] text-text-light mt-2 font-normal">Master English Vocabulary — One Level at a Time</p>
+      <header className="py-8 sm:py-12">
+        <div className="learning-brand"><strong>Power Up</strong><span>1</span><span>2</span><span>3</span><small>Vocabulary companion</small></div>
+        <h1 className="text-4xl sm:text-5xl font-medium tracking-normal leading-[1.1] text-text">Spelling Academy</h1>
+        <p className="text-[15px] text-text-light mt-2 font-normal">Picture cards and spelling practice for Power Up 1–3</p>
       </header>
 
       {/* Navigation Tabs */}
-      <div className="flex gap-1 p-1 bg-bg-deep rounded-[10px] shadow-[inset_0_1px_3px_rgba(0,0,0,0.1)] mb-7">
+      <div className="flex gap-1 p-1 bg-bg-deep rounded-[10px] border border-border mb-7">
         <button
           onClick={() => setHomeView('home')}
           className={cn(
-            "flex-1 flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-md text-[13px] font-medium cursor-pointer transition-all duration-150 border-0",
-            homeView === 'home' ? "bg-surface text-text shadow-[0_0_0_1px_var(--color-border)]" : "bg-transparent text-text-light hover:bg-surface-hover hover:text-text-soft"
+            "flex-1 flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-md text-[13px] font-medium cursor-pointer transition-colors duration-150 border-0",
+            homeView === 'home' ? "bg-surface text-text border border-border" : "bg-transparent text-text-light hover:bg-surface-hover hover:text-text-soft"
           )}
         >
           <BookOpen size={16} /> Courses
@@ -898,15 +736,15 @@ export default function App() {
         <button
           onClick={() => setHomeView('browse')}
           className={cn(
-            "flex-1 flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-md text-[13px] font-medium cursor-pointer transition-all duration-150 border-0",
-            homeView === 'browse' ? "bg-surface text-text shadow-[0_0_0_1px_var(--color-border)]" : "bg-transparent text-text-light hover:bg-surface-hover hover:text-text-soft"
+            "flex-1 flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-md text-[13px] font-medium cursor-pointer transition-colors duration-150 border-0",
+            homeView === 'browse' ? "bg-surface text-text border border-border" : "bg-transparent text-text-light hover:bg-surface-hover hover:text-text-soft"
           )}
         >
           <Search size={16} /> Browse All
         </button>
         <button
           onClick={() => setShowStats(true)}
-          className="flex-1 flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-md text-[13px] font-medium cursor-pointer transition-all duration-150 border-0 bg-transparent text-text-light hover:bg-surface-hover hover:text-text-soft"
+          className="flex-1 flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-md text-[13px] font-medium cursor-pointer transition-colors duration-150 border-0 bg-transparent text-text-light hover:bg-surface-hover hover:text-text-soft"
         >
           <Trophy size={16} /> My Progress
         </button>
@@ -932,46 +770,27 @@ export default function App() {
       ) : (
         <>
           {/* Course Cards Grid */}
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {COURSES.map(course => (
-              <div
-                key={course.id}
-                className={cn(
-                  "bg-surface rounded-[14px] shadow-[0_0_0_1px_var(--color-border)] p-5 cursor-pointer transition-all duration-150 flex flex-col gap-2.5",
-                  course.locked ? "opacity-50 cursor-default" : "hover:shadow-[0_0_0_1px_var(--color-border-hover),var(--shadow),var(--shadow-glow)] hover:-translate-y-[3px]"
-                )}
-                onClick={() => !course.locked && setActiveCourse(course)}
-              >
-                <div className="flex items-center gap-2.5">
-                  <span className="text-4xl">{course.icon}</span>
-                  <Badge variant="default">{course.id}</Badge>
-                  {course.locked && <span className="ml-auto text-base">🔒</span>}
+              <button key={course.id} className="course-card" disabled={course.locked} onClick={() => setActiveCourse(course)}>
+                <div className="flex items-center justify-between"><Badge variant="secondary">{course.id}</Badge><BookOpen size={18} className="text-text-light" /></div>
+                <div><h2 className="text-2xl font-medium text-text">{course.title}</h2>
+                  <p className="text-sm text-text-light mt-2">{course.units.reduce((sum, key) => sum + (VOCAB[key]?.words.length || 0), 0)} words · {course.units.length} units</p>
                 </div>
-                <h2 className="text-[22px] font-bold text-text leading-[1.2] tracking-[-0.3px]">{course.title}</h2>
-                <p className="text-[13px] text-text-light">{course.subtitle}</p>
-                {(course.id === 'PU1' || course.id === 'PU2') && <br/>}
-                {!course.locked && (
-                  <div className="flex flex-wrap gap-1 mt-1">
-                    {course.units.slice(0,3).map(u => (
-                      <Badge key={u} variant="muted" className="text-[10px]">
-                        {u.replace('pu1u', 'PU1U').replace('pu2u', 'PU2U').replace('pu3u', 'PU3U')}
-                      </Badge>
-                    ))}
-                    {course.units.length > 3 && <Badge variant="muted" className="text-[10px]">+{course.units.length-3} more</Badge>}
-                  </div>
-                )}
-                {course.locked ? (
-                  <span className="mt-2 py-2.5 px-4 rounded-md bg-text-muted text-white text-xs font-semibold text-center block uppercase tracking-[0.3px]">Coming Soon</span>
-                ) : (
-                  <span className="mt-2 py-2.5 px-4 rounded-md bg-muted-purple text-white text-xs font-semibold text-center block uppercase tracking-[0.3px] shadow-[inset_0_1px_3px_rgba(0,0,0,0.1)] transition-all hover:bg-[#8a759e]">
-                    Start Learning <ChevronRight size={12} className="inline ml-1" />
-                  </span>
-                )}
-              </div>
+                <div className="course-preview">
+                  {(VOCAB[course.units[0]]?.words || []).slice(0, 3).map(word => (
+                    <div key={word.word} className="flex flex-col items-center gap-2">
+                      <WordPicture word={word} decorative />
+                      <span>{word.word}</span>
+                    </div>
+                  ))}
+                </div>
+                <span className="course-action">{course.locked ? 'Coming soon' : 'Explore units'}<ChevronRight size={18} /></span>
+              </button>
             ))}
           </div>
 
-          <img src="/images/banner.gif" alt="" className="home-banner" />
+          <PowerUpCompanion />
         </>
       )}
 

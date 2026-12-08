@@ -5,7 +5,7 @@ const Card = React.forwardRef(({ className, ...props }, ref) => (
   <div
     ref={ref}
     className={cn(
-      "rounded-[14px] bg-surface shadow-[0_0_0_1px_var(--color-border),var(--shadow)]",
+      "rounded-[14px] bg-surface border border-border",
       className
     )}
     {...props}
@@ -25,7 +25,7 @@ CardHeader.displayName = "CardHeader"
 const CardTitle = React.forwardRef(({ className, ...props }, ref) => (
   <h3
     ref={ref}
-    className={cn("text-[22px] font-bold leading-tight tracking-[-0.3px] text-text", className)}
+    className={cn("text-[22px] font-semibold leading-tight tracking-normal text-text", className)}
     {...props}
   />
 ))
